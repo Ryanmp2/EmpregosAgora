@@ -1,0 +1,263 @@
+FLUXO 1 — LOGIN / CRIAR CONTA
+Evento: Botão Entrar / Criar Conta clicado
+
+Ação 1 — Autenticar com email
+
+Action: Auth → Sign in with OTP
+
+Email: {{ email_input.value }}
+
+Ação 2 — Buscar usuário no banco
+
+Action: Database → Select (users)
+
+Filtro: email == auth.user().email
+
+Armazene o resultado em user_existente
+
+Condição:
+Se user_existente.length == 0 →
+→ Navigate.to(profile_setup_screen)
+Senão:
+→ Navigate.to(home_screen)
+
+🟢 FLUXO 2 — CRIAÇÃO DE PERFIL
+Evento: Botão Salvar e Continuar
+
+Ação 1 — Inserir usuário no banco
+
+Action: Database → Insert (users)
+
+Campos:
+
+nome: {{ nome_input.value }}
+
+email: {{ auth.user().email }}
+
+curso: {{ curso_input.value }}
+
+semestre: {{ semestre_input.value }}
+
+area_interesse: {{ area_interesse_input.value }}
+
+skills: {{ habilidades_input.value }}
+
+resumo: {{ resumo_input.value }}
+
+Ação 2 — Navegar para Home
+
+Action: Navigate.to(home_screen)
+
+🟣 FLUXO 3 — HOME (LISTA DE VAGAS)
+Evento: Carregamento da tela
+
+Ação → Buscar vagas
+
+Database.select(vagas)
+
+Se quiser filtro:
+
+WHERE area == filtro_area_dropdown.value
+
+Repetidor (lista_vagas):
+Binding → resultado da consulta
+
+Evento: Botão “Ver vaga” dentro do repetidor
+
+Ação → Navegar para tela de detalhes
+
+Action: Navigate.to(job_details_screen, { id: item.id })
+
+🔴 FLUXO 4 — DETALHE DA VAGA
+Evento: OnPageLoad
+
+Ação:
+
+const vaga = database.selectOne(vagas, { id: params.id })
+setState("vaga", vaga)
+
+FLUXO 4A — GERAR CURRÍCULO PERSONALIZADO
+Evento: Botão Gerar Currículo
+
+Ação 1 — Puxar dados do usuário
+
+const user = database.selectOne(users, { email: auth.user().email })
+setState("user", user)
+
+
+Ação 2 — IA → Generate Text
+Prompt:
+
+Crie um currículo profissional baseado nesses dados:
+Usuário:
+{{ user }}
+
+Vaga:
+{{ vaga }}
+
+Formato curto, claro e focado na vaga.
+
+
+Resultado → armazene em cv_gerado
+
+Ação 3 — Mostrar em Modal
+
+Modal: modal_cv
+
+Texto = {{ cv_gerado }}
+
+Ação 4 — Gravar interação
+
+Database.insert(interacoes):
+
+user_id = user.id
+
+vaga_id = vaga.id
+
+tipo = "gerou_cv"
+
+FLUXO 4B — GERAR MENSAGEM PARA O RH
+Evento: Botão Gerar Mensagem
+
+Ação: IA → Generate Text
+Prompt:
+
+Crie uma mensagem curta para o candidato enviar ao RH.
+Dados do usuário:
+{{ user }}
+Dados da vaga:
+{{ vaga }}
+
+
+Mostrar modal + salvar interação (tipo “gerou_resposta”)
+
+🟡 FLUXO 5 — PERFIL DO USUÁRIO
+Evento: OnPageLoad
+
+Buscar dados do usuário:
+
+const user = database.selectOne(users, { email: auth.user().email })
+setState("user", user)
+
+
+Buscar interações:
+
+database.select(interacoes, { user_id: user.id })
+
+
+→ Preencher no “repeater” do histórico
+
+Botão “Editar Perfil”
+
+Action: Navigate.to(profile_setup_screen)
+
+Botão “Gerar currículo geral com IA”
+
+Ação: IA → Generate Text
+Prompt:
+
+Monte um currículo completo e profissional baseado nos dados do usuário:
+{{ user }}
+
+Formato organizado em tópicos.
+
+
+→ Mostrar em modal
+
+🟠 FLUXO 6 — APLICAR VAGA NO SITE
+Evento: Botão “Aplicar via site”
+
+Ação:
+
+Open URL
+
+URL: {{ vaga.link }}
+
+🟣 FLUXO 7 — FILTRO DE ÁREA (Home)
+Evento: filtro_area_dropdown.onChange
+
+Ação: Recarregar lista
+
+database.select(vagas, { area: filtro_area_dropdown.value })
+
+
+→ Atualiza o repeater automaticamente
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Crie uma área de filtros no topo da tela de vagas contendo:
+
+1. Uma caixa de texto com o placeholder: "Buscar por título ou empresa..."
+   - Usuário pode digitar livremente
+   - Deve filtrar a lista de vagas por título OU nome da empresa
+   - Estilo moderno: bordas arredondadas, ícone de lupa à esquerda
+
+2. Ao lado da caixa de busca, adicione um dropdown (select) no estilo up-and-down
+   com o placeholder: "Área"
+   - O usuário escolhe a área de interesse
+   - Quando mudar o valor, filtrar a lista de vagas pela área selecionada
+   - Opções do dropdown:
+
+      • Tecnologia da Informação  
+      • Administração  
+      • Recursos Humanos  
+      • Marketing  
+      • Finanças  
+      • Contabilidade  
+      • Logística  
+      • Engenharia  
+      • Saúde  
+      • Atendimento / Suporte  
+      • Vendas  
+      • Jurídico  
+      • Educação  
+      • Design  
+      • Produção / Operações  
+      • Comunicação  
+      • Economia  
+      • Publicidade e Propaganda  
+      • Data Science / Análise de Dados  
+      • Segurança da Informação  
+
+3. Ao lado do dropdown de área, adicione outro dropdown (select) no estilo up-and-down
+   com o placeholder: "Todos os tipos"
+   - Opções:
+      • Todos os tipos  
+      • Estágio  
+      • Trainee  
+   - Se o usuário selecionar Estágio, filtre vagas do tipo "estágio"
+   - Se selecionar Trainee, filtre vagas do tipo "trainee"
+   - Se escolher "Todos os tipos", não aplicar filtro por tipo
+
+4. Organização:
+   - Em desktop: coloque os 3 filtros lado a lado, com espaçamento uniforme
+   - Em mobile: empilhar verticalmente (busca em cima, depois área, depois tipo)
+
+5. Funcionalidade:
+   - Se o usuário digitar algo na busca, filtrar por título/empresa
+   - Se escolher uma área, filtrar por área
+   - Se escolher tipo, filtrar por tipo
+   - Os filtros devem funcionar em conjunto (todos combinados)
+
+
+
+
+
+
+
+
+
+Aprimore a página de detalhes da vaga (JobDetails.js) para exibir mais informações relevantes. Inclua: um resumo conciso da vaga no topo, detalhes sobre a empresa (site, breve descrição se disponível), e um 'mapa' visual de benefícios. Também, adicione uma seção de 'Candidatos Interessados' que liste os nomes dos usuários que já geraram CVs ou mensagens para esta vaga específica (baseado nas interações).
